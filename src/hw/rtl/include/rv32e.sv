@@ -1,5 +1,5 @@
-package rv32e;
-    typedef enum logic [3:0] {
+package rv32e_pkg;
+    typedef enum logic [5:0] {
         OP_LUI,
         OP_AUIPC,
         OP_ADDI,
@@ -21,21 +21,6 @@ package rv32e;
         OP_SRA,
         OP_OR,
         OP_AND,
-        OP_FENCE,
-        OP_FENCE_I,
-        OP_CSRRW,
-        OP_CSRRS,
-        OP_CSRRC,
-        OP_CSRRWI,
-        OP_CSRRSI,
-        OP_CSRRCI,
-        OP_ECALL,
-        OP_EBREAK,
-        OP_URET,
-        OP_SRET,
-        OP_MRET,
-        OP_WFI,
-        OP_SFENCE_VMA,
         OP_LB,
         OP_LH,
         OP_LW,
@@ -51,6 +36,7 @@ package rv32e;
         OP_BLT,
         OP_BGE,
         OP_BLTU,
-        OP_BGEU
+        OP_BGEU,
+        OP_ILLEGAL
     } op_e;
-endpackage;
+endpackage

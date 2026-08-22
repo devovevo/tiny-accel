@@ -1,5 +1,5 @@
-package mem;
-    typedef enum logic [2:0] {
+package mem_pkg;
+    typedef enum logic [3:0] {
         MEM_OP_LB,
         MEM_OP_LBU,
         MEM_OP_LH,
@@ -10,4 +10,4 @@ package mem;
         MEM_OP_SW,
         MEM_OP_NOP
     } mem_op_e;
-endpackage;
+endpackage

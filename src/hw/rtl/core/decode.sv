@@ -1,184 +1,193 @@
-module decode#(
-    parameter integer INSTR_WIDTH = 32,
-    parameter integer ADDR_WIDTH = 32
-)(
-    input logic clk,
-    input logic rst_n,
+// ==============================================================================
+// Decode Stage: Instruction decoding and micro-operation generation
+// ==============================================================================
+import rv32e_pkg::*;
+import pipeline_pkg::*;
 
-    input logic [INSTR_WIDTH-1:0] instr_in,
-    input logic [ADDR_WIDTH-1:0] pc_in,
+module decode (
+    input  logic                          instr_valid_in,
+    input  logic [31:0]                   instr_in,
 
-    output rv32c::instruction_t instr_out
+    output pipeline_pkg::instruction_t   instr_out
 );
-    rv32c::instruction_t instr_q, instr_d;
-    assign instr_out = instr_q;
 
-    op_e decoded_op;
+    logic [6:0] opcode;
+    logic [2:0] funct3;
+    logic [6:0] funct7;
+    logic [2:0] rd_raw;
+    logic [2:0] rs1_raw;
+    logic [2:0] rs2_raw;
 
-    logic [6:0] op      = instr_in[6:0];
-    logic [2:0] funct3  = instr_in[14:12];
-    logic [6:0] funct7  = instr_in[31:25];
-    logic alt_func      = funct7[5];
-    logic funct1        = instr_in[20];
+    assign opcode  = instr_in[6:0];
+    assign funct3  = instr_in[14:12];
+    assign funct7  = instr_in[31:25];
+    // 3-bit register address (x0 - x7)
+    assign rd_raw  = instr_in[9:7];
+    assign rs1_raw = instr_in[17:15];
+    assign rs2_raw = instr_in[22:20];
 
-    always_comb begin
-        casez (op)
-            // Normal arithmetic functions
-            7'b0110011: begin
-                case (funct3)
-                    3'b000:
-                        decoded_op = alt_func ? OP_SUB : OP_ADD;
-                    3'b111:
-                        decoded_op = OP_AND;
-                    3'b110:
-                        decoded_op = OP_OR;
-                    3'b100:
-                        decoded_op = OP_XOR;
-                    3'b001:
-                        decoded_op = OP_SLL;
-                    3'b101:
-                        decoded_op = alt_func ? OP_SRA : OP_SRL;
-                    3'b010:
-                        decoded_op = OP_SLT;
-                    3'b011:
-                        decoded_op = OP_SLTU;
-                    default:
-                        ;
-                endcase
-            end
-            // Imm arithmetic functions
-            7'b0010011: begin
-                case (funct3)
-                    3'b000:
-                        decoded_op = OP_ADDI;
-                    3'b111:
-                        decoded_op = OP_ANDI;
-                    3'b110:
-                        decoded_op = OP_ORI;
-                    3'b100:
-                        decoded_op = OP_XORI;
-                    3'b001:
-                        decoded_op = OP_SLLI;
-                    3'b101:
-                        decoded_op = alt_func ? OP_SRAI : OP_SRLI;
-                    3'b010:
-                        decoded_op = OP_SLTI;
-                    3'b011:
-                        decoded_op = OP_SLTIU;
-                    default:
-                        ;
-                endcase
-            end
-            // Load
-            7'b0000011: begin
-                case (funct3)
-                    3'b000:
-                        decoded_op = OP_LB;
-                    3'b100:
-                        decoded_op = OP_LBU;
-                    3'b001:
-                        decoded_op = OP_LH;
-                    3'b101:
-                        decoded_op = OP_LHU;
-                    3'b010:
-                        decoded_op = OP_LW;
-                    default:
-                        ;
-                endcase
-            end
-            // Store
-            7'b0100011: begin
-                case (funct3)
-                    3'b000:
-                        decoded_op = OP_SB;
-                    3'b001:
-                        decoded_op = OP_SH;
-                    3'b010:
-                        decoded_op = OP_SW;
-                    default:
-                        ;
-                endcase
-            end
-            // Branch
-            7'b1100011: begin
-                case (funct3)
-                    3'b000:
-                        decoded_op = OP_BEQ;
-                    3'b001:
-                        decoded_op = OP_BNE;
-                    3'b100:
-                        decoded_op = OP_BLT;
-                    3'b110:
-                        decoded_op = OP_BLTU;
-                    3'b101:
-                        decoded_op = OP_BGE;
-                    3'b111:
-                        decoded_op = OP_BGEU;
-                    default:
-                        ;
-                endcase
-            end
-            // Jump
-            7'b1101111:
-                decoded_op = OP_JAL;
-            7'b1100111:
-                decoded_op = OP_JALR;
-            // Misc
-            7'b0010111:
-                decoded_op = OP_AUIPC;
-            7'b0110111:
-                decoded_op = OP_LUI;
-            // Environment
-            7'b1110011:
-                decoded_op = funct1 ? OP_EBREAK : OP_ECALL;
-            default:
-                ;
-        endcase
-    end
+    // Immediates
+    logic [31:0] imm_i, imm_s, imm_b, imm_u, imm_j;
+    assign imm_i = {{20{instr_in[31]}}, instr_in[31:20]};
+    assign imm_s = {{20{instr_in[31]}}, instr_in[31:25], instr_in[11:7]};
+    assign imm_b = {{19{instr_in[31]}}, instr_in[31], instr_in[7], instr_in[30:25], instr_in[11:8], 1'b0};
+    assign imm_u = {instr_in[31:12], 12'b0};
+    assign imm_j = {{11{instr_in[31]}}, instr_in[31], instr_in[19:12], instr_in[20], instr_in[30:21], 1'b0};
 
     always_comb begin
-        instr_d.rd  = instr_in[11:7];
-        instr_d.rs1 = instr_in[19:15];
-        instr_d.rs2 = instr_in[24:20];
+        instr_out = pipeline_pkg::NOP;
 
-        instr_d.alu_op = ADD;
-        instr_d.rs1_arg = ARG_RS1;
-        instr_d.rs2_arg = ARG_RS2;
+        if (instr_valid_in) begin
+            instr_out.is_bubble = 1'b0;
+            instr_out.rd        = rd_raw;
+            instr_out.rs1       = rs1_raw;
+            instr_out.rs2       = rs2_raw;
 
-        instr_d.mem_op = MEM_NOP;
-        instr_d.wb_arg = WB_PIPE;
+            casez (opcode)
+                // LUI
+                7'b0110111: begin
+                    instr_out.imm         = imm_u;
+                    instr_out.alu_op      = pipeline_pkg::ALU_PASS_B;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_ZERO;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_IMM;
+                    instr_out.wb_arg      = pipeline_pkg::WB_ALU;
+                    instr_out.wb_we       = 1'b1;
+                end
 
-        case (decoded_op)
-            OP_ADD:
-                // We set this automatically
-            OP_SUB:
-                instr_d.alu_op = ALU_SUB;
-            OP_AND:
-                instr_d.alu_op = ALU_AND;
-            OP_OR:
-                instr_d.alu_op = ALU_OR;
-            OP_XOR:
-                instr_d.alu_op = ALU_XOR;
-            OP_SLL:
-                instr_d.alu_op = ALU_SLL;
-            OP_SRL:
-                instr_d.alu_op = ALU_SRL;
-            OP_SRA:
-                instr_d.alu_op = ALU_SRA;
-            OP_SLT:
-                instr_d.alu_op = ALU_SLT;
-            OP_SLTU:
-                instr_d.alu_op = ALU_SLTU;
-            default:
-                ;
-        endcase
-    end
+                // AUIPC
+                7'b0010111: begin
+                    instr_out.imm         = imm_u;
+                    instr_out.alu_op      = pipeline_pkg::ALU_ADD;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_PC;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_IMM;
+                    instr_out.wb_arg      = pipeline_pkg::WB_ALU;
+                    instr_out.wb_we       = 1'b1;
+                end
 
-    always_ff @(posedge clk) begin
-        if (!rst_n) begin
-            instr_q <= rv32c::NOP;
-        end else begin
-            instr_q <= instr_d;
+                // JAL
+                7'b1101111: begin
+                    instr_out.imm         = imm_j;
+                    instr_out.branch_op   = pipeline_pkg::BR_JAL;
+                    instr_out.alu_op      = pipeline_pkg::ALU_ADD;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_PC;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_CONST4; // Link: PC + 4
+                    instr_out.wb_arg      = pipeline_pkg::WB_ALU;
+                    instr_out.wb_we       = 1'b1;
+                end
+
+                // JALR
+                7'b1100111: begin
+                    instr_out.imm         = imm_i;
+                    instr_out.rs1_used    = 1'b1;
+                    instr_out.branch_op   = pipeline_pkg::BR_JALR;
+                    instr_out.alu_op      = pipeline_pkg::ALU_ADD;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_PC;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_CONST4; // Link: PC + 4
+                    instr_out.wb_arg      = pipeline_pkg::WB_ALU;
+                    instr_out.wb_we       = 1'b1;
+                end
+
+                // Branches
+                7'b1100011: begin
+                    instr_out.imm         = imm_b;
+                    instr_out.rs1_used    = 1'b1;
+                    instr_out.rs2_used    = 1'b1;
+                    instr_out.alu_op      = pipeline_pkg::ALU_SUB; // For comparison flags
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_RS1;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_RS2;
+                    case (funct3)
+                        3'b000:  instr_out.branch_op = pipeline_pkg::BR_BEQ;
+                        3'b001:  instr_out.branch_op = pipeline_pkg::BR_BNE;
+                        3'b100:  instr_out.branch_op = pipeline_pkg::BR_BLT;
+                        3'b101:  instr_out.branch_op = pipeline_pkg::BR_BGE;
+                        3'b110:  instr_out.branch_op = pipeline_pkg::BR_BLTU;
+                        3'b111:  instr_out.branch_op = pipeline_pkg::BR_BGEU;
+                        default: instr_out.branch_op = pipeline_pkg::BR_NONE;
+                    endcase
+                end
+
+                // Loads
+                7'b0000011: begin
+                    instr_out.imm         = imm_i;
+                    instr_out.rs1_used    = 1'b1;
+                    instr_out.alu_op      = pipeline_pkg::ALU_ADD;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_RS1;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_IMM;
+                    instr_out.wb_arg      = pipeline_pkg::WB_MEM;
+                    instr_out.wb_we       = 1'b1;
+                    case (funct3)
+                        3'b000:  instr_out.mem_op = pipeline_pkg::MEM_OP_LB;
+                        3'b001:  instr_out.mem_op = pipeline_pkg::MEM_OP_LH;
+                        3'b010:  instr_out.mem_op = pipeline_pkg::MEM_OP_LW;
+                        3'b100:  instr_out.mem_op = pipeline_pkg::MEM_OP_LBU;
+                        3'b101:  instr_out.mem_op = pipeline_pkg::MEM_OP_LHU;
+                        default: instr_out.mem_op = pipeline_pkg::MEM_OP_NOP;
+                    endcase
+                end
+
+                // Stores
+                7'b0100011: begin
+                    instr_out.imm         = imm_s;
+                    instr_out.rs1_used    = 1'b1;
+                    instr_out.rs2_used    = 1'b1;
+                    instr_out.alu_op      = pipeline_pkg::ALU_ADD;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_RS1;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_IMM;
+                    case (funct3)
+                        3'b000:  instr_out.mem_op = pipeline_pkg::MEM_OP_SB;
+                        3'b001:  instr_out.mem_op = pipeline_pkg::MEM_OP_SH;
+                        3'b010:  instr_out.mem_op = pipeline_pkg::MEM_OP_SW;
+                        default: instr_out.mem_op = pipeline_pkg::MEM_OP_NOP;
+                    endcase
+                end
+
+                // OP-IMM
+                7'b0010011: begin
+                    instr_out.imm         = imm_i;
+                    instr_out.rs1_used    = 1'b1;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_RS1;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_IMM;
+                    instr_out.wb_arg      = pipeline_pkg::WB_ALU;
+                    instr_out.wb_we       = 1'b1;
+                    case (funct3)
+                        3'b000:  instr_out.alu_op = pipeline_pkg::ALU_ADD;
+                        3'b001:  instr_out.alu_op = pipeline_pkg::ALU_SLL;
+                        3'b010:  instr_out.alu_op = pipeline_pkg::ALU_SLT;
+                        3'b011:  instr_out.alu_op = pipeline_pkg::ALU_SLTU;
+                        3'b100:  instr_out.alu_op = pipeline_pkg::ALU_XOR;
+                        3'b101:  instr_out.alu_op = funct7[5] ? pipeline_pkg::ALU_SRA : pipeline_pkg::ALU_SRL;
+                        3'b110:  instr_out.alu_op = pipeline_pkg::ALU_OR;
+                        3'b111:  instr_out.alu_op = pipeline_pkg::ALU_AND;
+                        default: instr_out.alu_op = pipeline_pkg::ALU_ADD;
+                    endcase
+                end
+
+                // OP
+                7'b0110011: begin
+                    instr_out.rs1_used    = 1'b1;
+                    instr_out.rs2_used    = 1'b1;
+                    instr_out.alu_rs1_arg = pipeline_pkg::ALU_RS1_RS1;
+                    instr_out.alu_rs2_arg = pipeline_pkg::ALU_RS2_RS2;
+                    instr_out.wb_arg      = pipeline_pkg::WB_ALU;
+                    instr_out.wb_we       = 1'b1;
+                    case (funct3)
+                        3'b000:  instr_out.alu_op = funct7[5] ? pipeline_pkg::ALU_SUB : pipeline_pkg::ALU_ADD;
+                        3'b001:  instr_out.alu_op = pipeline_pkg::ALU_SLL;
+                        3'b010:  instr_out.alu_op = pipeline_pkg::ALU_SLT;
+                        3'b011:  instr_out.alu_op = pipeline_pkg::ALU_SLTU;
+                        3'b100:  instr_out.alu_op = pipeline_pkg::ALU_XOR;
+                        3'b101:  instr_out.alu_op = funct7[5] ? pipeline_pkg::ALU_SRA : pipeline_pkg::ALU_SRL;
+                        3'b110:  instr_out.alu_op = pipeline_pkg::ALU_OR;
+                        3'b111:  instr_out.alu_op = pipeline_pkg::ALU_AND;
+                        default: instr_out.alu_op = pipeline_pkg::ALU_ADD;
+                    endcase
+                end
+
+                default: begin
+                    instr_out = pipeline_pkg::NOP;
+                end
+            endcase
         end
     end
+
 endmodule
