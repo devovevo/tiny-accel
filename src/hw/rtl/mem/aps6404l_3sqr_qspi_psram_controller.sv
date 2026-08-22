@@ -1,23 +1,18 @@
 // All reads/writes must be ended by raising chip enable
 // high immediately afterwards
 
-// We accept a len as well since we can do burst mode
-// extremely faster than otherwise
-
-`include "bus_if.svh"
-
 module aps6404l_3sqr_qspi_psram_controller #(
-    parameter int READ_LATENCY = 6,
-    parameter int ADDR_WIDTH = 24,
-    parameter int DATA_WIDTH = 8,
-    parameter int CPH_DUR = 3,
-    parameter int CHD_DUR = 1,
-    parameter int RESET_DUR = 10
+    parameter integer READ_LATENCY = 6,
+    parameter integer ADDR_WIDTH = 24,
+    parameter integer DATA_WIDTH = 8,
+    parameter integer CPH_DUR = 3,
+    parameter integer CHD_DUR = 1,
+    parameter integer RESET_DUR = 10
 )(
     input clk,
     input rst_n,
 
-    bus_if.target bus,
+    wishbone_if.target bus,
 
     output logic sclk_en_o,
     output logic ce_n_o,
@@ -32,6 +27,8 @@ module aps6404l_3sqr_qspi_psram_controller #(
     localparam logic[DATA_WIDTH-1:0] CMD_TOGGLE_WRAP  = 8'hC0;
     localparam logic[DATA_WIDTH-1:0] CMD_QW_READ      = 8'hEB;
     localparam logic[DATA_WIDTH-1:0] CMD_QW_WRITE     = 8'h38;
+
+    wire _unused_sel = bus.sel;
 
     logic [4:0] delay_count_q, delay_count_d;
     logic ce_n_d, ce_n_q;
@@ -51,7 +48,7 @@ module aps6404l_3sqr_qspi_psram_controller #(
     logic [4:0] count_q, count_d;
     logic sio_write_q, sio_write_d;
 
-    assign bus.rdata = in_data_q;
+    assign bus.data_miso = in_data_q;
 
     logic [ADDR_WIDTH-1:0] addr_q, addr_d;
     logic [DATA_WIDTH-1:0] data_q, data_d;
@@ -71,8 +68,9 @@ module aps6404l_3sqr_qspi_psram_controller #(
         sio_write_d = 1'b1;
 
         state_d = state_q;
-        bus.ready = 1'b0;
-        bus.rvalid = 0;
+        bus.stall = 1'b1;
+        bus.ack = 0;
+        bus.err = 0;
 
         addr_d = addr_q;
         data_d = data_q;
@@ -167,11 +165,14 @@ module aps6404l_3sqr_qspi_psram_controller #(
             ST_IDLE: begin
                 ce_n_d = 1'b1;
                 sio_write_d = 1'b0;
-                bus.ready = 1'b1;
+                bus.stall = 1'b0;
 
-                if (bus.valid) begin
+                if (bus.cyc && bus.stb) begin
+                    ce_n_d = 1'b0;
+                    sio_write_d = 1'b1;
+
                     addr_d = bus.addr;
-                    data_d = bus.wdata;
+                    data_d = bus.data_mosi;
                     out_data_d[ADDR_WIDTH-1:ADDR_WIDTH-DATA_WIDTH] = bus.we ?
                         CMD_QW_WRITE : CMD_QW_READ;
                     count_d = 5'(DATA_WIDTH);
@@ -208,7 +209,7 @@ module aps6404l_3sqr_qspi_psram_controller #(
             ST_READ_DATA: begin
                 sio_write_d = 1'b0;
                 if (count_q == 0) begin
-                    bus.rvalid = 1'b1;
+                    bus.ack = 1'b1;
                     state_d = ST_IDLE;
 
                     delay_count_d = 5'(CPH_DUR);
@@ -217,7 +218,7 @@ module aps6404l_3sqr_qspi_psram_controller #(
             end
             ST_WRITE_DATA: begin
                 if (count_q == count_decr) begin
-                    bus.rvalid = 1'b1;
+                    bus.ack = 1'b1;
                     state_d = ST_IDLE;
 
                     delay_count_d = 5'(CPH_DUR);
@@ -229,7 +230,7 @@ module aps6404l_3sqr_qspi_psram_controller #(
         endcase
     end
 
-    always_ff @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk) begin
         if (!rst_n) begin
             sclk_en_o       <= 1'b0;
             ce_n_q          <= 1'b1;

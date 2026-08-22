@@ -4,7 +4,6 @@ project(tiny_accel_sim CXX)
 find_package(verilator REQUIRED)
 
 set(RTL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rtl")
-set(DV_VERILATOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dv/verilator")
 
 add_executable(
     tb_aps6404l_3sqr_qspi_psram_controller
@@ -12,16 +11,15 @@ add_executable(
 )
 
 verilate(
-    tb_aps6404l_3sqr_qspi_psram_controller 
+    tb_aps6404l_3sqr_qspi_psram_controller
     PREFIX
-        Vtb_aps6404l_3sqr_qspi_psram_controller
+        Vaps6404l_3sqr_qspi_psram_controller_flat
     SOURCES
-        ${RTL_DIR}/aps6404l_3sqr_qspi_psram_controller.sv
-        ${DV_VERILATOR_DIR}/tb_aps6404l_3sqr_qspi_psram_controller.sv
+        ${RTL_DIR}/aps6404l_3sqr_qspi_psram_controller_flat.sv
     INCLUDE_DIRS
         ${RTL_DIR}
     TOP_MODULE
-        tb_aps6404l_3sqr_qspi_psram_controller
+        aps6404l_3sqr_qspi_psram_controller_flat
     TRACE_VCD
     VERILATOR_ARGS
         -Wall

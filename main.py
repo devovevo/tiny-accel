@@ -16,5 +16,6 @@ model = SimpleNN()
 tensor = torch.randn(2, 16)
 
 from torch_mlir.fx import export_and_import
-mlir_module = export_and_import(model, tensor, output_type="tosa")
+from torch_mlir.compiler_utils import OutputType
+mlir_module = export_and_import(model, tensor, output_type=OutputType.LINALG_ON_TENSORS)
 print(mlir_module)
