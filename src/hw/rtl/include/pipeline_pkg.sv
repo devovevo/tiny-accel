@@ -46,6 +46,7 @@ package pipeline_pkg;
 
     // Memory Access Operations
     typedef enum logic [3:0] {
+        MEM_OP_NOP,
         MEM_OP_LB,
         MEM_OP_LBU,
         MEM_OP_LH,
@@ -53,9 +54,8 @@ package pipeline_pkg;
         MEM_OP_LW,
         MEM_OP_SB,
         MEM_OP_SH,
-        MEM_OP_SW,
-        MEM_OP_NOP
-    } mem_op_e;
+        MEM_OP_SW
+    } mem_op_e /*verilator public*/;
 
     // Writeback Source
     typedef enum logic [1:0] {
@@ -63,6 +63,13 @@ package pipeline_pkg;
         WB_MEM,
         WB_NONE
     } wb_arg_e;
+
+    // Forwarding Mux Select
+    typedef enum logic [1:0] {
+        FWD_REG,
+        FWD_MEM,
+        FWD_WB
+    } fwd_sel_e;
 
     // Decoded Instruction Control Bundle (from Decode Stage)
     typedef struct packed {
@@ -89,7 +96,7 @@ package pipeline_pkg;
 
     localparam instruction_t NOP = instruction_t'(1'b1);
 
-    // Slimmed EX/MEM Stage Control Payload (11 bits total)
+    // Slimmed EX/MEM Stage Control Payload
     typedef struct packed {
         logic [2:0]     rd;
         mem_op_e        mem_op;
@@ -100,7 +107,7 @@ package pipeline_pkg;
 
     localparam ex_mem_ctrl_t EX_MEM_NOP = ex_mem_ctrl_t'(1'b1);
 
-    // Slimmed MEM/WB Stage Control Payload (5 bits total)
+    // Slimmed MEM/WB Stage Control Payload
     typedef struct packed {
         logic [2:0]     rd;
         logic           wb_we;

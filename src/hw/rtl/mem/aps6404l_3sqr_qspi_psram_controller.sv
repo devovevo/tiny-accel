@@ -12,7 +12,7 @@ module aps6404l_3sqr_qspi_psram_controller #(
     input clk,
     input rst_n,
 
-    wishbone_if.target bus,
+    wishbone_if.slave bus,
 
     output logic sclk_en_o,
     output logic ce_n_o,

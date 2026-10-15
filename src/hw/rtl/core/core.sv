@@ -1,12 +1,10 @@
 // ==============================================================================
 // Top-Level Processor Core: RV32E (8 Registers), 5-Stage In-Order Pipeline
-// IF -> ID -> EX -> MEM -> WB
-// Features slimmed pipeline payloads & compile-time selectable datapath resets.
+// Fixed Interface Modports, Struct Assignments, and Single-Driver Pipeline Regs
 // ==============================================================================
-import rv32e_pkg::*;
 import pipeline_pkg::*;
 
-module core_top #(
+module core #(
     parameter logic [31:0] RESET_VEC      = 32'h0000_0000,
     parameter bit          RESET_DATAPATH = 1'b0,
     parameter bit          RESET_REGFILE  = 1'b0
@@ -14,22 +12,20 @@ module core_top #(
     input  logic              clk,
     input  logic              rst_n,
 
-    // Instruction Wishbone Bus Master
-    wishbone_if.master        ibus,
-
-    // Data Wishbone Bus Master
-    wishbone_if.master        dbus
+    // Instruction & Data Wishbone Interfaces
+    wishbone_if               ibus,
+    wishbone_if               dbus
 );
 
     // -------------------------------------------------------------------------
     // Global Pipeline Control & Hazards
     // -------------------------------------------------------------------------
-    logic branch_taken;
+    logic        branch_taken;
     logic [31:0] branch_target;
-    logic mem_stall;
-    logic load_use_stall;
+    logic        mem_stall;
+    logic        load_use_stall;
 
-    logic pipeline_stall;
+    logic        pipeline_stall;
     assign pipeline_stall = mem_stall;
 
     // -------------------------------------------------------------------------
@@ -58,50 +54,23 @@ module core_top #(
     logic [31:0] id_instr_raw;
     logic        id_instr_valid;
 
-    // Control Path: Always cleanly reset
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             id_instr_valid <= 1'b0;
+            id_pc          <= RESET_VEC;
+            id_instr_raw   <= 32'h0000_0013; // NOP
         end else if (!pipeline_stall) begin
             if (branch_taken) begin
                 id_instr_valid <= 1'b0;
+                id_pc          <= RESET_VEC;
+                id_instr_raw   <= 32'h0000_0013;
             end else if (!load_use_stall) begin
                 id_instr_valid <= if_instr_valid;
+                id_pc          <= if_pc;
+                id_instr_raw   <= if_instr;
             end
         end
     end
-
-    // Data Path: Selectively reset based on RESET_DATAPATH
-    generate
-        if (RESET_DATAPATH) begin : gen_id_datapath_rst
-            always_ff @(posedge clk) begin
-                if (!rst_n) begin
-                    id_pc        <= RESET_VEC;
-                    id_instr_raw <= 32'h0000_0013; // NOP
-                end else if (!pipeline_stall) begin
-                    if (branch_taken) begin
-                        id_pc        <= RESET_VEC;
-                        id_instr_raw <= 32'h0000_0013;
-                    end else if (!load_use_stall) begin
-                        id_pc        <= if_pc;
-                        id_instr_raw <= if_instr;
-                    end
-                end
-            end
-        end else begin : gen_id_datapath_norst
-            always_ff @(posedge clk) begin
-                if (!pipeline_stall) begin
-                    if (branch_taken) begin
-                        id_pc        <= RESET_VEC;
-                        id_instr_raw <= 32'h0000_0013;
-                    end else if (!load_use_stall) begin
-                        id_pc        <= if_pc;
-                        id_instr_raw <= if_instr;
-                    end
-                end
-            end
-        end
-    endgenerate
 
     // -------------------------------------------------------------------------
     // 2. Decode Stage (ID) & Register File Read
@@ -121,9 +90,7 @@ module core_top #(
     logic [2:0]  wb_rf_rd_addr;
     logic [31:0] wb_rf_rd_data;
 
-    regfile #(
-        .RESET_REGFILE(RESET_REGFILE)
-    ) u_regfile (
+    regfile u_regfile (
         .clk      (clk),
         .rst_n    (rst_n),
         .we       (wb_rf_we),
@@ -135,7 +102,6 @@ module core_top #(
         .rs2_data (rf_rs2_data)
     );
 
-    // Forward declaration of EX stage instruction for load-use detection
     pipeline_pkg::instruction_t ex_instr;
 
     // Load-Use Hazard Detection
@@ -154,67 +120,26 @@ module core_top #(
     logic [31:0] ex_rs1_data;
     logic [31:0] ex_rs2_data;
 
-    // Control Path Reset
-    always_ff @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk) begin
         if (!rst_n) begin
-            ex_instr.is_bubble <= 1'b1;
-            ex_instr.wb_we     <= 1'b0;
-            ex_instr.rd        <= 3'b000;
-            ex_instr.rs1       <= 3'b000;
-            ex_instr.rs2       <= 3'b000;
-            ex_instr.rs1_used  <= 1'b0;
-            ex_instr.rs2_used  <= 1'b0;
-            ex_instr.alu_op    <= pipeline_pkg::ALU_ADD;
-            ex_instr.alu_rs1_arg <= pipeline_pkg::ALU_RS1_ZERO;
-            ex_instr.alu_rs2_arg <= pipeline_pkg::ALU_RS2_IMM;
-            ex_instr.branch_op   <= pipeline_pkg::BR_NONE;
-            ex_instr.mem_op      <= pipeline_pkg::MEM_OP_NOP;
-            ex_instr.wb_arg      <= pipeline_pkg::WB_NONE;
+            ex_instr    <= pipeline_pkg::NOP;
+            ex_pc       <= RESET_VEC;
+            ex_rs1_data <= 32'b0;
+            ex_rs2_data <= 32'b0;
         end else if (!pipeline_stall) begin
             if (branch_taken || load_use_stall) begin
-                ex_instr <= pipeline_pkg::NOP;
+                ex_instr    <= pipeline_pkg::NOP;
+                ex_pc       <= RESET_VEC;
+                ex_rs1_data <= 32'b0;
+                ex_rs2_data <= 32'b0;
             end else begin
-                ex_instr <= id_decoded;
+                ex_instr    <= id_decoded;
+                ex_pc       <= id_pc;
+                ex_rs1_data <= rf_rs1_data;
+                ex_rs2_data <= rf_rs2_data;
             end
         end
     end
-
-    // Data Path Reset
-    generate
-        if (RESET_DATAPATH) begin : gen_ex_datapath_rst
-            always_ff @(posedge clk or negedge rst_n) begin
-                if (!rst_n) begin
-                    ex_pc       <= RESET_VEC;
-                    ex_rs1_data <= 32'b0;
-                    ex_rs2_data <= 32'b0;
-                end else if (!pipeline_stall) begin
-                    if (branch_taken || load_use_stall) begin
-                        ex_pc       <= RESET_VEC;
-                        ex_rs1_data <= 32'b0;
-                    ex_rs2_data <= 32'b0;
-                    end else begin
-                        ex_pc       <= id_pc;
-                        ex_rs1_data <= rf_rs1_data;
-                        ex_rs2_data <= rf_rs2_data;
-                    end
-                end
-            end
-        end else begin : gen_ex_datapath_norst
-            always_ff @(posedge clk) begin
-                if (!pipeline_stall) begin
-                    if (branch_taken || load_use_stall) begin
-                        ex_pc       <= RESET_VEC;
-                        ex_rs1_data <= 32'b0;
-                        ex_rs2_data <= 32'b0;
-                    end else begin
-                        ex_pc       <= id_pc;
-                        ex_rs1_data <= rf_rs1_data;
-                        ex_rs2_data <= rf_rs2_data;
-                    end
-                end
-            end
-        end
-    endgenerate
 
     // -------------------------------------------------------------------------
     // 3. Execute Stage (EX) & Forwarding
@@ -224,8 +149,8 @@ module core_top #(
     logic [31:0]  mem_result;
     logic [31:0]  wb_result;
 
-    logic [1:0] fwd_rs1_sel;
-    logic [1:0] fwd_rs2_sel;
+    pipeline_pkg::fwd_sel_e fwd_rs1_sel;
+    pipeline_pkg::fwd_sel_e fwd_rs2_sel;
 
     forwarding_unit u_fwd (
         .ex_rs1      (ex_instr.rs1),
@@ -248,7 +173,7 @@ module core_top #(
         .pc_in             (ex_pc),
         .rs1_data_rf       (ex_rs1_data),
         .rs2_data_rf       (ex_rs2_data),
-        .mem_fwd_data      (mem_result),
+        .mem_fwd_data      (mem_alu_result),
         .wb_fwd_data       (wb_result),
         .fwd_rs1_sel       (fwd_rs1_sel),
         .fwd_rs2_sel       (fwd_rs2_sel),
@@ -258,44 +183,25 @@ module core_top #(
         .branch_target_out (branch_target)
     );
 
-    // --- EX/MEM Pipeline Register (Slimmed 11-bit Control Payload) ---
+    // --- EX/MEM Pipeline Register ---
     logic [31:0] mem_alu_result;
     logic [31:0] mem_store_data;
 
-    // Control Path Reset
-    always_ff @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk) begin
         if (!rst_n) begin
-            mem_ctrl <= pipeline_pkg::EX_MEM_NOP;
+            mem_ctrl       <= pipeline_pkg::EX_MEM_NOP;
+            mem_alu_result <= 32'b0;
+            mem_store_data <= 32'b0;
         end else if (!pipeline_stall) begin
             mem_ctrl.rd        <= ex_instr.rd;
             mem_ctrl.mem_op    <= ex_instr.mem_op;
             mem_ctrl.wb_arg    <= ex_instr.wb_arg;
             mem_ctrl.wb_we     <= ex_instr.wb_we;
             mem_ctrl.is_bubble <= ex_instr.is_bubble;
+            mem_alu_result     <= ex_alu_result;
+            mem_store_data     <= ex_store_data;
         end
     end
-
-    // Data Path Reset
-    generate
-        if (RESET_DATAPATH) begin : gen_mem_datapath_rst
-            always_ff @(posedge clk or negedge rst_n) begin
-                if (!rst_n) begin
-                    mem_alu_result <= 32'b0;
-                    mem_store_data <= 32'b0;
-                end else if (!pipeline_stall) begin
-                    mem_alu_result <= ex_alu_result;
-                    mem_store_data <= ex_store_data;
-                end
-            end
-        end else begin : gen_mem_datapath_norst
-            always_ff @(posedge clk) begin
-                if (!pipeline_stall) begin
-                    mem_alu_result <= ex_alu_result;
-                    mem_store_data <= ex_store_data;
-                end
-            end
-        end
-    endgenerate
 
     // -------------------------------------------------------------------------
     // 4. Memory Stage (MEM)
@@ -311,36 +217,18 @@ module core_top #(
         .stall_out      (mem_stall)
     );
 
-    // --- MEM/WB Pipeline Register (Slimmed 5-bit Control Payload) ---
-    // Control Path Reset
-    always_ff @(posedge clk or negedge rst_n) begin
+    // --- MEM/WB Pipeline Register ---
+    always_ff @(posedge clk) begin
         if (!rst_n) begin
-            wb_ctrl <= pipeline_pkg::MEM_WB_NOP;
+            wb_ctrl   <= pipeline_pkg::MEM_WB_NOP;
+            wb_result <= 32'b0;
         end else if (!pipeline_stall) begin
             wb_ctrl.rd        <= mem_ctrl.rd;
             wb_ctrl.wb_we     <= mem_ctrl.wb_we;
             wb_ctrl.is_bubble <= mem_ctrl.is_bubble;
+            wb_result         <= mem_result;
         end
     end
-
-    // Data Path Reset
-    generate
-        if (RESET_DATAPATH) begin : gen_wb_datapath_rst
-            always_ff @(posedge clk or negedge rst_n) begin
-                if (!rst_n) begin
-                    wb_result <= 32'b0;
-                end else if (!pipeline_stall) begin
-                    wb_result <= mem_result;
-                end
-            end
-        end else begin : gen_wb_datapath_norst
-            always_ff @(posedge clk) begin
-                if (!pipeline_stall) begin
-                    wb_result <= mem_result;
-                end
-            end
-        end
-    endgenerate
 
     // -------------------------------------------------------------------------
     // 5. Writeback Stage (WB)

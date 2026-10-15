@@ -1,8 +1,6 @@
 // ==============================================================================
 // Decode Stage: Instruction decoding and micro-operation generation
 // ==============================================================================
-import rv32e_pkg::*;
-import pipeline_pkg::*;
 
 module decode (
     input  logic                          instr_valid_in,

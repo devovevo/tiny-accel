@@ -1,7 +1,6 @@
 // ==============================================================================
 // Branch Unit: Evaluates branch conditions and calculates target addresses
 // ==============================================================================
-import pipeline_pkg::*;
 
 module branch_unit (
     input  pipeline_pkg::branch_op_e branch_op,
@@ -17,7 +16,6 @@ module branch_unit (
     output logic [31:0]              branch_target
 );
 
-    logic cond_met;
     logic is_slt;
     logic is_sltu;
 
@@ -26,19 +24,26 @@ module branch_unit (
 
     always_comb begin
         case (branch_op)
-            pipeline_pkg::BR_JAL, pipeline_pkg::BR_JALR: cond_met = 1'b1;
-            pipeline_pkg::BR_BEQ:                        cond_met = alu_zero;
-            pipeline_pkg::BR_BNE:                        cond_met = ~alu_zero;
-            pipeline_pkg::BR_BLT:                        cond_met = is_slt;
-            pipeline_pkg::BR_BGE:                        cond_met = ~is_slt;
-            pipeline_pkg::BR_BLTU:                       cond_met = is_sltu;
-            pipeline_pkg::BR_BGEU:                       cond_met = ~is_sltu;
-            default:                                     cond_met = 1'b0;
+            pipeline_pkg::BR_JAL, pipeline_pkg::BR_JALR: branch_taken = 1'b1;
+            pipeline_pkg::BR_BEQ:                        branch_taken = alu_zero;
+            pipeline_pkg::BR_BNE:                        branch_taken = ~alu_zero;
+            pipeline_pkg::BR_BLT:                        branch_taken = is_slt;
+            pipeline_pkg::BR_BGE:                        branch_taken = ~is_slt;
+            pipeline_pkg::BR_BLTU:                       branch_taken = is_sltu;
+            pipeline_pkg::BR_BGEU:                       branch_taken = ~is_sltu;
+            default:                                     branch_taken = 1'b0;
         endcase
     end
 
-    assign branch_taken  = cond_met && (branch_op != pipeline_pkg::BR_NONE);
-    // JALR target is (rs1 + imm) & ~1; JAL/Branch target is pc + imm
-    assign branch_target = (branch_op == pipeline_pkg::BR_JALR) ? ((rs1_in + imm_in) & ~32'd1) : (pc_in + imm_in);
+    // Shared target adder: choose base (rs1 vs pc) before adding imm
+    logic [31:0] base_addr;
+    logic [31:0] target_raw;
+
+    assign base_addr  = (branch_op == pipeline_pkg::BR_JALR) ? rs1_in : pc_in;
+    assign target_raw = base_addr + imm_in;
+
+    // Mask bit 0 specifically for JALR alignment requirements
+    assign branch_target = (branch_op == pipeline_pkg::BR_JALR) ?
+        {target_raw[31:1], 1'b0} : target_raw;
 
 endmodule

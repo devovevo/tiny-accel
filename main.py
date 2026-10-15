@@ -7,10 +7,11 @@ class SimpleNN(torch.nn.Module):
         self.linear = torch.nn.Linear(16, 10, bias=False)
         self.linear.weight = torch.nn.Parameter(torch.ones(10, 16))
         self.relu = torch.nn.ReLU()
+        self.softmax = torch.nn.Softmax()
         self.train(False)
 
     def forward(self, input):
-        return self.relu(self.linear(input))
+        return self.softmax(self.relu(self.linear(input)))
 
 model = SimpleNN()
 tensor = torch.randn(2, 16)

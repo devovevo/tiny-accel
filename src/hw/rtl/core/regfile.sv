@@ -3,9 +3,7 @@
 // Synchronous write, asynchronous read from stored flip-flops.
 // Parameterized compile-time reset for ASIC standard-cell optimization.
 // ==============================================================================
-module regfile #(
-    parameter bit RESET_REGFILE = 1'b0
-)(
+module regfile (
     input  logic        clk,
     input  logic        rst_n,
 
@@ -32,24 +30,10 @@ module regfile #(
     // Read Port 2 (x0 is hardwired to 0)
     assign rs2_data = (rs2_addr == 3'b000) ? 32'b0 : registers[rs2_addr];
 
-    generate
-        if (RESET_REGFILE) begin : gen_reset_rf
-            always_ff @(posedge clk or negedge rst_n) begin
-                if (!rst_n) begin
-                    for (int i = 1; i <= 7; i++) begin
-                        registers[i] <= 32'b0;
-                    end
-                end else if (we && (rd_addr != 3'b000)) begin
-                    registers[rd_addr] <= rd_data;
-                end
-            end
-        end else begin : gen_unreset_rf
-            always_ff @(posedge clk) begin
-                if (we && (rd_addr != 3'b000)) begin
-                    registers[rd_addr] <= rd_data;
-                end
-            end
+    always_ff @(posedge clk) begin
+        if (we && (rd_addr != 3'b000)) begin
+            registers[rd_addr] <= rd_data;
         end
-    endgenerate
+    end
 
 endmodule

@@ -1,5 +1,4 @@
 #include <iostream>
-#include <memory>
 #include <verilated.h>
 #include <verilated_vcd_c.h>
 #include "Vaps6404l_3sqr_qspi_psram_controller_flat.h" // Match the PREFIX set in CMake

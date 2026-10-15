@@ -23,7 +23,7 @@ module fetch #(
     output logic              instr_valid_out
 );
 
-    logic [31:0] pc_q;
+    logic [31:0] pc_q, pc_d;
 
     // Wishbone bus control: continuous read access
     assign ibus.cyc      = 1'b1;
@@ -38,14 +38,22 @@ module fetch #(
     assign pc_out          = pc_q;
     assign instr_valid_out = ibus.ack && !branch_taken;
 
+    always_comb begin
+        pc_d = pc_q;
+
+        if (branch_taken) begin
+            pc_d = branch_target;
+        end else if (!stall_in && (ibus.ack || ibus.err)) begin
+            pc_d = pc_q + 32'd4;
+        end
+    end
+
     // PC Update Logic
-    always_ff @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk) begin
         if (!rst_n) begin
             pc_q <= RESET_VEC;
-        end else if (branch_taken) begin
-            pc_q <= branch_target;
-        end else if (!stall_in && (ibus.ack || ibus.err)) begin
-            pc_q <= pc_q + 32'd4;
+        end else begin
+            pc_q <= pc_d;
         end
     end
 

@@ -5,21 +5,22 @@ interface wishbone_if #(
 )();
     logic [ADDR_WIDTH-1:0] addr;
     logic [SEL_WIDTH-1:0]  sel;
-    logic [DATA_WIDTH-1:0] dat_mosi;
-    logic [DATA_WIDTH-1:0] dat_miso;
+    logic [DATA_WIDTH-1:0] data_mosi;
+    logic [DATA_WIDTH-1:0] data_miso;
     logic                  cyc;
     logic                  stb;
     logic                  we;
+    logic                  stall;
     logic                  ack;
     logic                  err;
 
     modport master (
-        output cyc, stb, addr, sel, we, dat_mosi,
-        input  ack, err, dat_miso
+        output cyc, stb, addr, sel, we, data_mosi,
+        input  stall, ack, err, data_miso
     );
 
     modport slave (
-        input  cyc, stb, addr, sel, we, dat_mosi,
-        output ack, err, dat_miso
+        input  cyc, stb, addr, sel, we, data_mosi,
+        output stall, ack, err, data_miso
     );
 endinterface

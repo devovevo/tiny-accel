@@ -13,8 +13,8 @@ module execute (
     input  logic [31:0]                rs2_data_rf,
     input  logic [31:0]                mem_fwd_data,
     input  logic [31:0]                wb_fwd_data,
-    input  logic [1:0]                 fwd_rs1_sel,
-    input  logic [1:0]                 fwd_rs2_sel,
+    input  pipeline_pkg::fwd_sel_e     fwd_rs1_sel,
+    input  pipeline_pkg::fwd_sel_e     fwd_rs2_sel,
 
     // Outputs
     output logic [31:0]                alu_result_out,
@@ -28,18 +28,18 @@ module execute (
     logic [31:0] rs2_fwd;
 
     always_comb begin
-        case (fwd_rs1_sel)
-            2'b01:   rs1_fwd = mem_fwd_data;
-            2'b10:   rs1_fwd = wb_fwd_data;
-            default: rs1_fwd = rs1_data_rf;
+        unique case (fwd_rs1_sel)
+            FWD_REG: rs1_fwd = rs1_data_rf;
+            FWD_MEM:   rs1_fwd = mem_fwd_data;
+            FWD_WB:   rs1_fwd = wb_fwd_data;
         endcase
     end
 
     always_comb begin
-        case (fwd_rs2_sel)
-            2'b01:   rs2_fwd = mem_fwd_data;
-            2'b10:   rs2_fwd = wb_fwd_data;
-            default: rs2_fwd = rs2_data_rf;
+        unique case (fwd_rs2_sel)
+            FWD_WB:    rs2_fwd = rs2_data_rf;
+            FWD_MEM:   rs2_fwd = mem_fwd_data;
+            FWD_WB:   rs2_fwd = wb_fwd_data;
         endcase
     end
 
