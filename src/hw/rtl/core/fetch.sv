@@ -31,10 +31,10 @@ module fetch #(
     assign ibus.we       = 1'b0;
     assign ibus.sel      = 4'b1111;
     assign ibus.addr     = {pc_q[31:2], 2'b00};
-    assign ibus.dat_mosi = 32'b0;
+    assign ibus.data_mosi = 32'b0;
 
     // Output instruction and PC
-    assign instr_out       = ibus.dat_miso;
+    assign instr_out       = ibus.data_miso;
     assign pc_out          = pc_q;
     assign instr_valid_out = ibus.ack && !branch_taken;
 

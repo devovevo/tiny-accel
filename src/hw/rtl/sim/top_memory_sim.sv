@@ -20,7 +20,7 @@ module top_memory_sim #(
     flip_flop_sram_controller #(
         .DATA_WIDTH(DATA_WIDTH),
         .MEM_SIZE(MEM_SIZE)
-    ) sram_core (
+    ) sram (
         .clk(clk),
         .rst_n(rst_n),
         .bus(bus)

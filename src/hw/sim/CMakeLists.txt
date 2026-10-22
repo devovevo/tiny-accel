@@ -75,7 +75,7 @@ target_compile_options(
 
 
 # ------------------------------------------------------------------------------
-# Target 3: Core top
+# Target 3: Memory
 # ------------------------------------------------------------------------------
 add_executable(
     tb_memory
@@ -105,6 +105,43 @@ verilate(
 
 target_compile_options(
     tb_memory
+    PRIVATE
+        -Wall
+        -Wextra
+        -Wno-sign-compare
+)
+
+# ------------------------------------------------------------------------------
+# Target 4: Fetch
+# ------------------------------------------------------------------------------
+add_executable(
+    tb_fetch
+    tb_fetch.cpp
+)
+
+verilate(
+    tb_fetch
+    PREFIX
+        Vfetch
+    TOP_MODULE
+        top_fetch_sim
+    SOURCES
+        "${RTL_DIR}/sim/top_fetch_sim.sv"
+        "${RTL_DIR}/core/fetch.sv"
+        "${RTL_DIR}/include/pipeline_pkg.sv"
+        "${RTL_DIR}/mem/flip_flop_sram_controller.sv"
+    INCLUDE_DIRS
+        "${RTL_DIR}/lib"
+    TRACE_VCD
+    VERILATOR_ARGS
+        -Wall
+        -Wno-UNUSED
+        --trace-structs
+        --trace-params
+)
+
+target_compile_options(
+    tb_fetch
     PRIVATE
         -Wall
         -Wextra
