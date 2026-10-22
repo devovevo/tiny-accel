@@ -37,18 +37,18 @@ module aps6404l_3sqr_qspi_psram_controller_flat #(
     ) bus ();
 
     // Bridge flat inputs -> interface
-    assign bus.addr      = bus_addr;
-    assign bus.sel       = bus_sel;
-    assign bus.data_mosi  = bus_data_mosi;
-    assign bus.cyc       = bus_cyc;
-    assign bus.stb       = bus_stb;
-    assign bus.we        = bus_we;
+    assign bus.addr = bus_addr;
+    assign bus.sel = bus_sel;
+    assign bus.data_mosi = bus_data_mosi;
+    assign bus.cyc = bus_cyc;
+    assign bus.stb = bus_stb;
+    assign bus.we = bus_we;
 
     // Bridge interface outputs -> flat outputs
     assign bus_data_miso = bus.data_miso;
-    assign bus_ack       = bus.ack;
-    assign bus_err       = bus.err;
-    assign bus_stall     = bus.stall;
+    assign bus_ack = bus.ack;
+    assign bus_err = bus.err;
+    assign bus_stall = bus.stall;
 
     // Instantiate core controller
     aps6404l_3sqr_qspi_psram_controller #(
