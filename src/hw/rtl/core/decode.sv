@@ -5,7 +5,6 @@
 module decode (
     input  logic                          instr_valid_in,
     input  logic [31:0]                   instr_in,
-
     output pipeline_pkg::instruction_t   instr_out
 );
 
