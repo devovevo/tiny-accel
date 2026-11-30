@@ -2,7 +2,6 @@
 // Writeback Stage: Drives Register File write enable, address, and data
 // based on slimmed mem_wb_ctrl_t.
 // ==============================================================================
-import pipeline_pkg::*;
 
 module writeback (
     input  pipeline_pkg::mem_wb_ctrl_t ctrl_in,

@@ -6,6 +6,7 @@
 
 const int SIM_CYCLES = 1000;
 const int RESET_SEQ_CYCLES = 10;
+const uint32_t RESET_VEC = 0x0;
 
 int cycle = 0;
 
@@ -29,54 +30,51 @@ int main(int argc, char** argv) {
 
     top->clk = 0;
     top->rst_n = 0;
-    top->mem_op = 0;
-    top->is_bubble = 0;
-    top->alu_result_in = 0;
-    top->store_data_in = 0;
+    top->branch_taken = 0;
+    top->branch_target = 0;
+    top->stall_in = 0;
 
     for (int i = 0; i < RESET_SEQ_CYCLES; i++) {
+        tick(*top, *tfp);
         tick(*top, *tfp);
     }
 
     top->rst_n = 1;
 
-    // We increment addr + val for every successful transaction
-    uint32_t addr = 0;
-    uint32_t val = 0x5;
-    bool read_start = false;
+    uint32_t addr = RESET_VEC;
     for (int i = 0; i < SIM_CYCLES; i++) {
-        // We set values first, then evaluate
-        top->alu_result_in = addr;
-        top->store_data_in = val;
-        
-        if (read_start) {
-            top->mem_op = Vfetch_pipeline_pkg::mem_op_e::MEM_OP_LB;
-        } else {
-            top->mem_op = Vfetch_pipeline_pkg::mem_op_e::MEM_OP_SB;
-        }
-
-        // Wait a full period to ensure a definite transition
-        tick(*top, *tfp);
-        tick(*top, *tfp);
-
-        // Then we check signals are as they should be
-        if (!top->stall_out) {
-            if (read_start) {
-                uint32_t data = top->mem_result_out & 0xFF;
-                if (data != val) {
-                    printf("Expected 0x%x at 0x%x but got 0x%x\n", val, addr, data);
-                }
-
-                addr += 1;
-                val = (val + 1) & 0xFF;
+        if (top->instr_valid_out) {
+            if (top->pc_out != addr) {
+                printf("Expected 0x%x for pc got 0x%x\n",
+                        addr, top->pc_out);
             }
 
-            read_start = !read_start;
-        } 
+            printf("At 0x%x got 0x%x\n", top->pc_out, top->instr_out);
+            addr += 4;
+        }
+
+        tick(*top, *tfp);
+        tick(*top, *tfp);
     }
-    
+
+    const uint32_t jump_target = 0x0;
+
+    top->branch_taken = true;
+    top->branch_target = jump_target;
+
+    tick(*top, *tfp);
+    tick(*top, *tfp);
+
+    if (top->pc_out != jump_target) {
+        printf("Expected %d for post branch pc got %d\n",
+                jump_target, top->pc_out);
+    }
+
     top->final();
     tfp->close();
-    std::cout << "Simulation completed successfully. Waveform saved to sim_output.vcd" << std::endl;
+    std::cout
+        << "Simulation completed successfully. Waveform saved to sim_output.vcd"
+        << std::endl;
+
     return 0;
 }

@@ -6,70 +6,52 @@ module core_wishbone_arbiter#(
     input logic clk,
     input logic rst_n,
 
-    wishbone_if.master fetch,
-    wishbone_if.master mem,
+    wishbone_if.slave ibus,
+    wishbone_if.slave dbus,
 
-    wishbone_if.slave bus
+    wishbone_if.master bus
 );
-    typedef enum logic {
-        CODE,
-        MEM
-    } source_e;
-    source_e src_d, src_q;
-
+    logic src_mem_q, src_mem_d;
     logic cyc;
-    assign cyc = (src_q == CODE) ? fetch.cyc : mem.cyc;
 
-    always_comb begin
-        src_d = src_q;
-
-        if (!cyc) begin
-            if (fetch.cyc) begin
-                src_d = CODE;
-            end else if (mem.cyc) begin
-                src_d = MEM;
-            end
-        end
-    end
+    assign cyc = src_mem_q ? dbus.cyc : ibus.cyc;
+    assign src_mem_d = cyc ? src_mem_q : dbus.cyc;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            src_q <= CODE;
+            src_mem_q <= 1'b0;
         end else begin
-            src_q <= src_d;
+            src_mem_q <= src_mem_d;
         end
     end
 
     assign bus.cyc = cyc;
-    assign bus.stb = (src_q == CODE) ? fetch.stb : mem.stb;
-    assign bus.addr = (src_q == CODE) ? fetch.addr : mem.addr;
-    assign bus.sel = (src_q == CODE) ? fetch.sel : mem.sel;
-    assign bus.we = (src_q == CODE) ? fetch.we : mem.we;
-    assign bus.mem_mosi = (src_q == CODE) ? fetch.mem_mosi : mem.mem_mosi;
+    assign bus.stb = src_mem_q ? dbus.stb : ibus.stb;
+    assign bus.addr = src_mem_q ? dbus.addr : ibus.addr;
+    assign bus.sel = src_mem_q ? dbus.sel : ibus.sel;
+    assign bus.we = src_mem_q ? dbus.we : ibus.we;
+    assign bus.data_mosi = src_mem_q ? dbus.data_mosi : ibus.data_mosi;
 
     always_comb begin
-        fetch.stall = 1'b1;
-        fetch.ack = 1'b0;
-        fetch.err = 1'b0;
-        fetch.mem_miso = bus.mem_miso;
+        ibus.stall = 1'b1;
+        ibus.ack = 1'b0;
+        ibus.err = 1'b0;
+        ibus.data_miso = bus.data_miso;
 
-        mem.stall = 1'b1;
-        mem.ack = 1'b0;
-        mem.err = 1'b0;
-        mem.mem_miso = bus.mem_miso;
+        dbus.stall = 1'b1;
+        dbus.ack = 1'b0;
+        dbus.err = 1'b0;
+        dbus.data_miso = bus.data_miso;
 
-        unique case (src_q)
-            CODE: begin
-                fetch.stall = bus.stall;
-                fetch.ack = bus.ack;
-                fetch.err = bus.err;
-            end
-            MEM: begin
-                mem.stall = bus.stall;
-                mem.ack = bus.ack;
-                mem.err = bus.err;
-            end
-        endcase
+        if (src_mem_q) begin
+            dbus.stall = bus.stall;
+            dbus.ack = bus.ack;
+            dbus.err = bus.err;
+        end else begin
+            ibus.stall = bus.stall;
+            ibus.ack = bus.ack;
+            ibus.err = bus.err;
+        end
     end
 
 endmodule;

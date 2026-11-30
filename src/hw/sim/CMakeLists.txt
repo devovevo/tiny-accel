@@ -147,3 +147,50 @@ target_compile_options(
         -Wextra
         -Wno-sign-compare
 )
+
+# ------------------------------------------------------------------------------
+# Target 5: Core
+# ------------------------------------------------------------------------------
+add_executable(
+    tb_core
+    tb_core.cpp
+)
+
+verilate(
+    tb_core
+    PREFIX
+        Vcore
+    TOP_MODULE
+        top_core_sim
+    SOURCES
+        "${RTL_DIR}/sim/top_core_sim.sv"
+        "${RTL_DIR}/core/core.sv"
+        "${RTL_DIR}/core/fetch.sv"
+        "${RTL_DIR}/core/decode.sv"
+        "${RTL_DIR}/core/regfile.sv"
+        "${RTL_DIR}/core/execute.sv"
+        "${RTL_DIR}/core/alu.sv"
+        "${RTL_DIR}/core/branch_unit.sv"
+        "${RTL_DIR}/core/forwarding_unit.sv"
+        "${RTL_DIR}/core/memory.sv"
+        "${RTL_DIR}/core/writeback.sv"
+        "${RTL_DIR}/include/pipeline_pkg.sv"
+        "${RTL_DIR}/mem/flip_flop_sram_controller.sv"
+        "${RTL_DIR}/mem/core_wishbone_arbiter.sv"
+    INCLUDE_DIRS
+        "${RTL_DIR}/lib"
+    TRACE_VCD
+    VERILATOR_ARGS
+        -Wall
+        -Wno-UNUSED
+        --trace-structs
+        --trace-params
+)
+
+target_compile_options(
+    tb_core
+    PRIVATE
+        -Wall
+        -Wextra
+        -Wno-sign-compare
+)

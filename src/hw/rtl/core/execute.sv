@@ -2,7 +2,6 @@
 // Execute Stage: Pure Datapath
 // Multiplexes operands using pre-decoded control signals, invokes ALU and Branch Unit.
 // ==============================================================================
-import pipeline_pkg::*;
 
 module execute (
     input  pipeline_pkg::instruction_t instr_in,
@@ -29,17 +28,17 @@ module execute (
 
     always_comb begin
         unique case (fwd_rs1_sel)
-            FWD_REG: rs1_fwd = rs1_data_rf;
-            FWD_MEM:   rs1_fwd = mem_fwd_data;
-            FWD_WB:   rs1_fwd = wb_fwd_data;
+            pipeline_pkg::FWD_REG: rs1_fwd = rs1_data_rf;
+            pipeline_pkg::FWD_MEM: rs1_fwd = mem_fwd_data;
+            pipeline_pkg::FWD_WB: rs1_fwd = wb_fwd_data;
         endcase
     end
 
     always_comb begin
         unique case (fwd_rs2_sel)
-            FWD_WB:    rs2_fwd = rs2_data_rf;
-            FWD_MEM:   rs2_fwd = mem_fwd_data;
-            FWD_WB:   rs2_fwd = wb_fwd_data;
+            pipeline_pkg::FWD_REG: rs2_fwd = rs2_data_rf;
+            pipeline_pkg::FWD_MEM: rs2_fwd = mem_fwd_data;
+            pipeline_pkg::FWD_WB: rs2_fwd = wb_fwd_data;
         endcase
     end
 

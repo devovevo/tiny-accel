@@ -1,7 +1,7 @@
 module top_fetch_sim #(
     parameter logic [31:0] RESET_VEC = 32'h0000_0000,
     parameter integer DATA_WIDTH = 32,
-    parameter integer MEM_SIZE = 1000
+    parameter integer MEM_SIZE = 2000
 )(
     input logic clk,
     input logic rst_n,
@@ -26,7 +26,9 @@ module top_fetch_sim #(
         .bus(ibus)
     );
 
-    fetch f (
+    fetch #(
+        .RESET_VEC(RESET_VEC)
+    ) f (
         .clk(clk),
         .rst_n(rst_n),
         .ibus(ibus),

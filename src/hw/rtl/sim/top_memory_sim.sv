@@ -34,6 +34,8 @@ module top_memory_sim #(
     assign ctrl_in.is_bubble = is_bubble;
 
     memory mem (
+        .clk(clk),
+        .rst_n(rst_n),
         .dbus(bus),
         .ctrl_in(ctrl_in),
         .alu_result_in(alu_result_in),

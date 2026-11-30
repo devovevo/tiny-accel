@@ -2,12 +2,9 @@
 // Top-Level Processor Core: RV32E (8 Registers), 5-Stage In-Order Pipeline
 // Fixed Interface Modports, Struct Assignments, and Single-Driver Pipeline Regs
 // ==============================================================================
-import pipeline_pkg::*;
 
 module core #(
-    parameter logic [31:0] RESET_VEC      = 32'h0000_0000,
-    parameter bit          RESET_DATAPATH = 1'b0,
-    parameter bit          RESET_REGFILE  = 1'b0
+    parameter logic [31:0] RESET_VEC      = 32'h0000_0000
 )(
     input  logic              clk,
     input  logic              rst_n,
@@ -16,6 +13,7 @@ module core #(
     wishbone_if               ibus,
     wishbone_if               dbus
 );
+    localparam logic [31:0] RV32_NOP = 32'h00000013;
 
     // -------------------------------------------------------------------------
     // Global Pipeline Control & Hazards
@@ -49,37 +47,14 @@ module core #(
         .instr_valid_out (if_instr_valid)
     );
 
-    // --- IF/ID Pipeline Register ---
-    logic [31:0] id_pc;
-    logic [31:0] id_instr_raw;
-    logic        id_instr_valid;
-
-    always_ff @(posedge clk) begin
-        if (!rst_n) begin
-            id_instr_valid <= 1'b0;
-            id_pc          <= RESET_VEC;
-            id_instr_raw   <= 32'h0000_0013; // NOP
-        end else if (!pipeline_stall) begin
-            if (branch_taken) begin
-                id_instr_valid <= 1'b0;
-                id_pc          <= RESET_VEC;
-                id_instr_raw   <= 32'h0000_0013;
-            end else if (!load_use_stall) begin
-                id_instr_valid <= if_instr_valid;
-                id_pc          <= if_pc;
-                id_instr_raw   <= if_instr;
-            end
-        end
-    end
-
     // -------------------------------------------------------------------------
     // 2. Decode Stage (ID) & Register File Read
     // -------------------------------------------------------------------------
     pipeline_pkg::instruction_t id_decoded;
 
     decode u_decode (
-        .instr_in       (id_instr_raw),
-        .instr_valid_in (id_instr_valid),
+        .instr_in       (if_instr),
+        .instr_valid_in (if_instr_valid),
         .instr_out      (id_decoded)
     );
 
@@ -134,7 +109,7 @@ module core #(
                 ex_rs2_data <= 32'b0;
             end else begin
                 ex_instr    <= id_decoded;
-                ex_pc       <= id_pc;
+                ex_pc       <= if_pc;
                 ex_rs1_data <= rf_rs1_data;
                 ex_rs2_data <= rf_rs2_data;
             end

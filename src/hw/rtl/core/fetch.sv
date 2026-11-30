@@ -24,27 +24,43 @@ module fetch #(
 );
 
     logic [31:0] pc_q, pc_d;
+    logic [31:0] pc_out_q, pc_out_d;
 
     // Wishbone bus control: continuous read access
-    assign ibus.cyc      = 1'b1;
-    assign ibus.stb      = 1'b1;
+    // We only put cyc and stb high when we
+    // actually want to make a request, so we
+    // are not in reset and we are not stalled
+    assign ibus.cyc      = rst_n && !stall_in;
+    assign ibus.stb      = rst_n && !stall_in;
     assign ibus.we       = 1'b0;
     assign ibus.sel      = 4'b1111;
     assign ibus.addr     = {pc_q[31:2], 2'b00};
     assign ibus.data_mosi = 32'b0;
 
-    // Output instruction and PC
-    assign instr_out       = ibus.data_miso;
-    assign pc_out          = pc_q;
-    assign instr_valid_out = ibus.ack && !branch_taken;
+    assign pc_out = pc_out_q;
+    assign instr_out = ibus.data_miso;
+    assign instr_valid_out = ibus.ack;
 
     always_comb begin
+        // Default both pcs stay the same
         pc_d = pc_q;
+        pc_out_d = pc_out_q;
 
+        // If branch we need to set both to target
         if (branch_taken) begin
             pc_d = branch_target;
-        end else if (!stall_in && (ibus.ack || ibus.err)) begin
-            pc_d = pc_q + 32'd4;
+            pc_out_d = branch_target;
+        // Otherwise, on success, we upate pc out
+        // to the current pc and set instruction
+        // valid
+        end else if (ibus.ack) begin
+            pc_out_d = pc_q;
+        end
+
+        // If bus and pipeline are ready,
+        // continue
+        if (!(ibus.stall || stall_in)) begin
+            pc_d = pc_q + 4;
         end
     end
 
@@ -52,8 +68,10 @@ module fetch #(
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             pc_q <= RESET_VEC;
+            pc_out_q <= RESET_VEC;
         end else begin
             pc_q <= pc_d;
+            pc_out_q <= pc_out_d;
         end
     end
 
