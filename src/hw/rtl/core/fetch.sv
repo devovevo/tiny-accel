@@ -25,6 +25,7 @@ module fetch #(
 
     logic [31:0] pc_q, pc_d;
     logic [31:0] pc_out_q, pc_out_d;
+    logic flushing_q;
 
     // Wishbone bus control: continuous read access
     // We only put cyc and stb high when we
@@ -39,7 +40,7 @@ module fetch #(
 
     assign pc_out = pc_out_q;
     assign instr_out = ibus.data_miso;
-    assign instr_valid_out = ibus.ack;
+    assign instr_valid_out = ibus.ack && !branch_taken && !flushing_q;
 
     always_comb begin
         // Default both pcs stay the same
@@ -49,18 +50,16 @@ module fetch #(
         // If branch we need to set both to target
         if (branch_taken) begin
             pc_d = branch_target;
-            pc_out_d = branch_target;
-        // Otherwise, on success, we upate pc out
-        // to the current pc and set instruction
-        // valid
-        end else if (ibus.ack) begin
-            pc_out_d = pc_q;
+        // Otherwise, if bus + pipe will let us
+        // we continue
+        end else if (!(ibus.stall || stall_in)) begin
+            pc_d = pc_q + 4;
         end
 
-        // If bus and pipeline are ready,
-        // continue
-        if (!(ibus.stall || stall_in)) begin
-            pc_d = pc_q + 4;
+        // If valid, we set output to the current
+        // value
+        if (ibus.ack) begin
+            pc_out_d = pc_q;
         end
     end
 
@@ -72,6 +71,7 @@ module fetch #(
         end else begin
             pc_q <= pc_d;
             pc_out_q <= pc_out_d;
+            flushing_q <= branch_taken;
         end
     end
 
