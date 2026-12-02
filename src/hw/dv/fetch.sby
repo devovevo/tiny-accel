@@ -1,0 +1,25 @@
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 2
+cover: mode cover
+cover: depth 2
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -sv pipeline_pkg.sv
+read -formal -sv fetch.sv
+read -formal -sv fetch_formal.sv
+read -formal -sv wishbone_if.sv
+prep -top fetch_formal
+
+[files]
+../rtl/include/pipeline_pkg.sv
+../rtl/lib/wishbone_if.sv
+../rtl/core/fetch.sv
+fetch_formal.sv

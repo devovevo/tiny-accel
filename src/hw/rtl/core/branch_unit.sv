@@ -1,7 +1,3 @@
-// ==============================================================================
-// Branch Unit: Evaluates branch conditions and calculates target addresses
-// ==============================================================================
-
 module branch_unit (
     input  pipeline_pkg::branch_op_e branch_op,
     input  logic [31:0]              pc_in,

@@ -1,8 +1,3 @@
-// ==============================================================================
-// Top-Level Processor Core: RV32E (8 Registers), 5-Stage In-Order Pipeline
-// Fixed Interface Modports, Struct Assignments, and Single-Driver Pipeline Regs
-// ==============================================================================
-
 module core #(
     parameter logic [31:0] RESET_VEC      = 32'h0000_0000
 )(
@@ -13,8 +8,6 @@ module core #(
     wishbone_if               ibus,
     wishbone_if               dbus
 );
-    localparam logic [31:0] RV32_NOP = 32'h00000013;
-
     // -------------------------------------------------------------------------
     // Global Pipeline Control & Hazards
     // -------------------------------------------------------------------------

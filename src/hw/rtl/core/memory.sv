@@ -1,7 +1,3 @@
-// ==============================================================================
-// Memory Stage: Interfaces with Wishbone data bus, handles byte/half/word alignment
-// and sign extension based on slimmed ex_mem_ctrl_t.
-// ==============================================================================
 module memory (
     input clk,
     input rst_n,

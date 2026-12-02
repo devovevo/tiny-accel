@@ -1,8 +1,3 @@
-// ==============================================================================
-// 32-bit Arithmetic Logic Unit
-// Optimized RISC-V compliant ALU execution block
-// ==============================================================================
-
 module alu
 (
     input  logic [31:0]            op_a,

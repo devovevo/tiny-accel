@@ -1,0 +1,23 @@
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 1
+cover: mode cover
+cover: depth 1
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -sv pipeline_pkg.sv
+read -formal -sv logarithmic_shifter.sv
+read -formal -sv logarithmic_shifter_formal.sv
+prep -top logarithmic_shifter_formal
+
+[files]
+../rtl/include/pipeline_pkg.sv
+../rtl/lib/logarithmic_shifter.sv
+logarithmic_shifter_formal.sv

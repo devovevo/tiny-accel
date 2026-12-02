@@ -1,6 +1,3 @@
-// ==============================================================================
-// Forwarding Unit: Resolves RAW data hazards across EX, MEM, and WB stages
-// ==============================================================================
 module forwarding_unit (
     input  logic [2:0] ex_rs1,
     input  logic [2:0] ex_rs2,

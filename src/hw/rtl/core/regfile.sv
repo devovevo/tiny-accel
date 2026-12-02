@@ -1,8 +1,3 @@
-// ==============================================================================
-// 8-Register Register File (RV32E subset: x0-x7)
-// Synchronous write, asynchronous read from stored flip-flops.
-// Parameterized compile-time reset for ASIC standard-cell optimization.
-// ==============================================================================
 module regfile (
     input  logic        clk,
     input  logic        rst_n,

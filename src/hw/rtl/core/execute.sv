@@ -1,8 +1,3 @@
-// ==============================================================================
-// Execute Stage: Pure Datapath
-// Multiplexes operands using pre-decoded control signals, invokes ALU and Branch Unit.
-// ==============================================================================
-
 module execute (
     input  pipeline_pkg::instruction_t instr_in,
     input  logic [31:0]                pc_in,

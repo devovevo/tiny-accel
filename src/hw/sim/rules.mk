@@ -9,3 +9,6 @@ OBJCOPY=riscv64-unknown-elf-objcopy
 
 %.bin: %.elf
 	$(OBJCOPY) -O binary -j .text $< $@
+
+%.hex: %.bin
+	./bin_to_hex.py $<

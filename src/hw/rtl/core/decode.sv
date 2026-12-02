@@ -1,7 +1,3 @@
-// ==============================================================================
-// Decode Stage: Instruction decoding and micro-operation generation
-// ==============================================================================
-
 module decode (
     input  logic                          instr_valid_in,
     input  logic [31:0]                   instr_in,

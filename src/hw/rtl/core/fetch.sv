@@ -1,6 +1,3 @@
-// ==============================================================================
-// Fetch Stage: Drives Wishbone instruction bus, maintains PC, handles branch redirects
-// ==============================================================================
 module fetch #(
     parameter logic [31:0] RESET_VEC = 32'h0000_0000
 )(
@@ -68,6 +65,7 @@ module fetch #(
         if (!rst_n) begin
             pc_q <= RESET_VEC;
             pc_out_q <= RESET_VEC;
+            flushing_q <= 1'b0;
         end else begin
             pc_q <= pc_d;
             pc_out_q <= pc_out_d;
